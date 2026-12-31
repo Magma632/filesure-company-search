@@ -30,12 +30,31 @@ export function SelectMenu({
   align = 'right',
 }: SelectMenuProps) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<{
+    maxHeight: number;
+    openUp: boolean;
+  }>({ maxHeight: 288, openUp: false });
   const rootRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((o) => o.value === value) ?? options[0];
 
   useEffect(() => {
     if (!open) return;
+
+    const updatePlacement = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+      const available = openUp ? spaceAbove : spaceBelow;
+      setMenuStyle({
+        openUp,
+        maxHeight: Math.max(120, Math.min(288, Math.floor(available))),
+      });
+    };
+
+    updatePlacement();
 
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
@@ -49,13 +68,17 @@ export function SelectMenu({
       }
     };
 
+    window.addEventListener('resize', updatePlacement);
+    window.addEventListener('scroll', updatePlacement, true);
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('touchstart', onPointerDown);
-    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
+      window.removeEventListener('resize', updatePlacement);
+      window.removeEventListener('scroll', updatePlacement, true);
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('touchstart', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [open]);
 
@@ -91,7 +114,10 @@ export function SelectMenu({
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute top-full z-30 mt-1.5 max-h-72 min-w-[210px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg ring-1 ring-slate-900/5 ${
+          style={{ maxHeight: `${menuStyle.maxHeight}px` }}
+          className={`absolute z-30 min-w-[210px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg ring-1 ring-slate-900/5 ${
+            menuStyle.openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          } ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
